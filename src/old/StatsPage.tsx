@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { supabase } from "../lib/supabase"
 import { inr } from "../lib/format"
-import { archiveSupported } from "../lib/journal"
 import {
 		ResponsiveContainer,
 		LineChart,
@@ -40,12 +39,12 @@ async function fetchRows(from: string, to: string, divisionId?: string, kind?: s
 	let q = supabase
 		.from("journal")
 		.select("ts, kind, amount, notes, division:divisions(name), category:categories(name)")
+		.is("archived_at", null)
 		.gte("ts", from)
 		.lte("ts", to)
 		.order("ts", { ascending: false })
 		.order("created_at", { ascending: false })
 
-	if (await archiveSupported()) q = q.is("archived_at", null)
 	if (divisionId) q = q.eq("division_id", divisionId)
 	if (kind && kind !== "ALL") q = q.eq("kind", kind)
 

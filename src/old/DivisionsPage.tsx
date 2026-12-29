@@ -56,13 +56,13 @@ export default function DivisionsPage() {
         <button disabled={addMut.isPending} className="mt-3 rounded-lg bg-black text-white px-4 py-2 disabled:opacity-60">
           {addMut.isPending ? "Adding…" : "Add Division"}
         </button>
-        {addMut.isError && <p className="text-red-600 text-sm mt-2">{(addMut.error as any).message}</p>}
+        {addMut.isError && <p className="text-red-600 text-sm mt-2">{(addMut.error as Error).message}</p>}
       </form>
 
       <div className="mt-5 rounded-2xl border bg-white p-4 shadow-sm">
         {delMut.isError && <p role="alert" className="mb-2 text-red-700">{(delMut.error as Error).message}</p>}
         {isLoading && <p>Loading…</p>}
-        {error && <p className="text-red-600">{(error as any).message}</p>}
+        {error && <p className="text-red-600">{(error as Error).message}</p>}
         {!isLoading && !error && (
           <ul className="divide-y">
             {data?.map(d => (

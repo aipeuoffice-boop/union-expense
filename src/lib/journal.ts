@@ -16,25 +16,9 @@ export type Entry = {
   person_id: string | null
   group_id: string | null
   created_at: string
-  archived_at?: string | null
+  archived_at: string | null
 }
 export type EntryInput = Pick<Entry, "ts" | "kind" | "amount" | "notes" | "division_id" | "category_id">
-
-/**
- * Archiving needs the journal.archived_at column. Until that migration has been
- * run the app still works, it just hides the archive controls.
- */
-let archiveCheck: Promise<boolean> | null = null
-export function archiveSupported(): Promise<boolean> {
-  archiveCheck ??= (async () => {
-    const { error } = await supabase.from("journal").select("archived_at").limit(1)
-    if (!error) return true
-    if (error.code === "42703") return false // undefined_column
-    archiveCheck = null // network/auth problem: ask again next time
-    throw error
-  })()
-  return archiveCheck
-}
 
 /** All entries, including archived ones. Pages past the API's 1000-row limit. */
 export async function fetchEntries(): Promise<Entry[]> {
@@ -111,5 +95,33 @@ export function sums(rows: Entry[]) {
 
 /** Every screen that shows journal figures must reload after a change. */
 export function refreshJournal(qc: QueryClient) {
-  for (const key of ["entries", "report", "stats-rows"]) qc.invalidateQueries({ queryKey: [key] })
+  for (const key of ["entries", "history"]) qc.invalidateQueries({ queryKey: [key] })
+}
+
+/**
+ * Saves a set of book changes. Edits and new rows go in one request, so they
+ * all succeed or all fail. Refuses if a row was changed elsewhere meanwhile.
+ */
+export async function saveBook(changes: { orig?: Entry; row: Entry | null }[]) {
+  const latest = new Map((await fetchEntries()).map((e) => [e.id, e]))
+  for (const { orig } of changes) {
+    if (orig && !sameEntry(orig, latest.get(orig.id))) {
+      throw new Error("Someone changed one of these entries on another device. Cancel your changes, then try again.")
+    }
+  }
+  const rows = changes.flatMap((c) => (c.row ? [c.row] : []))
+  if (rows.length) {
+    const { error } = await supabase.from("journal").upsert(rows)
+    if (error) throw error
+  }
+  const gone = changes.flatMap((c) => (!c.row && c.orig ? [c.orig.id] : []))
+  if (gone.length) {
+    const { error } = await supabase.from("journal").delete().in("id", gone)
+    if (error) throw new Error(`Your edits are saved, but the deletes are not: ${error.message}`)
+  }
+}
+
+const FIELDS = ["ts", "kind", "amount", "notes", "division_id", "category_id", "person_id", "group_id", "archived_at"] as const
+export function sameEntry(a: Entry, b?: Entry) {
+  return !!b && FIELDS.every((k) => (a[k] ?? null) === (b[k] ?? null))
 }

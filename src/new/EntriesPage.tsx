@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import EntryForm from "../components/EntryForm"
-import Modal from "../components/Modal"
+import EntryForm from "./components/EntryForm"
+import Modal from "./components/Modal"
 import { errText, inr, showDate } from "../lib/format"
 import {
-  archiveSupported, deleteEntry, fetchCategories, fetchDivisions, fetchEntries, isActive, refreshJournal,
+  deleteEntry, fetchCategories, fetchDivisions, fetchEntries, isActive, refreshJournal,
   restoreDeleted, setArchived, sums, updateEntry, type Entry, type EntryInput,
 } from "../lib/journal"
 
@@ -16,7 +16,6 @@ export default function EntriesPage() {
   const { data: entries, isLoading, error } = useQuery({ queryKey: ["entries"], queryFn: fetchEntries })
   const { data: divisions } = useQuery({ queryKey: ["divisions-full"], queryFn: fetchDivisions })
   const { data: categories } = useQuery({ queryKey: ["categories-full"], queryFn: fetchCategories })
-  const { data: canArchive } = useQuery({ queryKey: ["archive-supported"], queryFn: archiveSupported })
 
   const [tab, setTab] = useState<"active" | "archived">("active")
   const [text, setText] = useState("")
@@ -90,9 +89,8 @@ export default function EntriesPage() {
 
   return (
     <div>
-      <h1 className="h1 mb-4">All entries</h1>
+      <h1 className="h1 mb-4">Search entries</h1>
 
-      {canArchive && (
         <div className="mb-3 flex gap-2" role="group" aria-label="Show">
           {(["active", "archived"] as const).map((t) => (
             <button key={t} type="button" aria-pressed={tab === t} onClick={() => filter(setTab)(t)}
@@ -101,7 +99,6 @@ export default function EntriesPage() {
             </button>
           ))}
         </div>
-      )}
 
       <div className="card mb-4 grid gap-3 p-4">
         <input type="search" aria-label="Search entries" className="input text-lg" placeholder="Search division, notes or amount" value={text} onChange={(e) => filter(setText)(e.target.value)} />
@@ -157,7 +154,7 @@ export default function EntriesPage() {
               </div>
               <div className="mt-3 flex gap-2 sm:mt-0">
                 {isActive(e) && <button type="button" className="btn btn-outline min-h-11 flex-1" disabled={busy} onClick={() => { setNotice(null); setEditing(e) }}>Edit</button>}
-                {canArchive && <button type="button" className="btn btn-outline min-h-11 flex-1" disabled={busy} onClick={() => archive(e, isActive(e))}>{isActive(e) ? "Archive" : "Restore"}</button>}
+                <button type="button" className="btn btn-outline min-h-11 flex-1" disabled={busy} onClick={() => archive(e, isActive(e))}>{isActive(e) ? "Archive" : "Restore"}</button>
                 <button type="button" className="btn btn-outline min-h-11 flex-1 text-red-800" disabled={busy} onClick={() => { setNotice(null); setDeleting(e) }}>Delete</button>
               </div>
             </li>
@@ -183,7 +180,7 @@ export default function EntriesPage() {
         <Modal title="Delete this entry?" onClose={() => setDeleting(null)}>
           <p className="font-semibold">{nameOf(deleting).division}, {inr(deleting.amount)}</p>
           <p className="mb-3 text-gray-700">{nameOf(deleting).category}, {showDate(deleting.ts)}</p>
-          <p className="mb-5">You can undo this only while the message stays on screen.{canArchive && isActive(deleting) ? " To hide an entry but keep a record of it, archive it instead." : ""}</p>
+          <p className="mb-5">You can undo this only while the message stays on screen.{isActive(deleting) ? " To hide an entry but keep a record of it, archive it instead." : ""}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" className="btn btn-outline min-h-12" onClick={() => setDeleting(null)}>Keep it</button>
             <button type="button" className="btn btn-primary min-h-12" disabled={busy} onClick={() => remove(deleting)}>Delete entry</button>

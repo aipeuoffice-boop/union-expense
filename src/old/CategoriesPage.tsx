@@ -71,13 +71,13 @@ export default function CategoriesPage() {
             {addMut.isPending ? "Adding…" : "Add Category"}
           </button>
         </div>
-        {addMut.isError && <p className="text-red-600 text-sm mt-2">{(addMut.error as any).message}</p>}
+        {addMut.isError && <p className="text-red-600 text-sm mt-2">{(addMut.error as Error).message}</p>}
       </form>
 
       <div className="mt-5 rounded-2xl border bg-white p-4 shadow-sm">
         {delMut.isError && <p role="alert" className="mb-2 text-red-700">{(delMut.error as Error).message}</p>}
         {isLoading && <p>Loading…</p>}
-        {error && <p className="text-red-600">{(error as any).message}</p>}
+        {error && <p className="text-red-600">{(error as Error).message}</p>}
         {!isLoading && !error && (
           <ul className="divide-y">
             {data?.map(c => (

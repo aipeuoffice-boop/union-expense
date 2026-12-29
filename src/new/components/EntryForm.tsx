@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { errText, inr, showDate, todayISO } from "../lib/format"
-import { fetchCategories, fetchDivisions, fetchEntries, isActive, type Entry, type EntryInput, type Kind } from "../lib/journal"
+import { errText, inr, showDate, todayISO } from "../../lib/format"
+import { fetchCategories, fetchDivisions, fetchEntries, isActive, type Entry, type EntryInput, type Kind } from "../../lib/journal"
 
 /** Used for both adding and editing, so both follow the same rules. */
-export default function EntryForm({ initial, submitLabel, onSave }: {
+export default function EntryForm({ initial, defaults, submitLabel, onSave }: {
   initial?: Entry
+  defaults?: { kind: Kind; ts: string }
   submitLabel: string
   onSave: (v: EntryInput) => Promise<void>
 }) {
@@ -13,8 +14,8 @@ export default function EntryForm({ initial, submitLabel, onSave }: {
   const { data: categories } = useQuery({ queryKey: ["categories-full"], queryFn: fetchCategories })
   const { data: entries } = useQuery({ queryKey: ["entries"], queryFn: fetchEntries })
 
-  const [kind, setKind] = useState<Kind>(initial?.kind ?? "INCOMING")
-  const [ts, setTs] = useState(initial?.ts ?? todayISO())
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? defaults?.kind ?? "INCOMING")
+  const [ts, setTs] = useState(initial?.ts ?? defaults?.ts ?? todayISO())
   const [divisionId, setDivisionId] = useState(initial?.division_id ?? "")
   const [categoryId, setCategoryId] = useState(initial?.category_id ?? "")
   const [amount, setAmount] = useState(initial ? String(initial.amount) : "")
