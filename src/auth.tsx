@@ -126,6 +126,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = async () => {
     await supabase.auth.signOut()
+    // Figures cached for offline use must not stay on the device.
+    if ("caches" in window) await caches.delete("supabase-rest")
   }
 
   return React.createElement(Ctx.Provider, {

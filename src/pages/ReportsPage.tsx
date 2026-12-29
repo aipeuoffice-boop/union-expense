@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { supabase } from "../lib/supabase"
-import { inr, kindLabel } from "../lib/format"
+import { errText, inr, kindLabel, showDate, toISODate } from "../lib/format"
+import { archiveSupported } from "../lib/journal"
 import Papa from "papaparse"
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
@@ -237,7 +238,7 @@ export default function ReportsPage() {
     return Array.from(set).sort((a, b) => a.localeCompare(b))
   }, [divisions])
 
-  const { data: rows, isLoading, refetch } = useQuery({
+  const { data: rows, isLoading, error, refetch } = useQuery({
     queryKey: ["report", from, to, kind, effectiveDivisionIds, personIds, groupIds, categoryIds],
     queryFn: async (): Promise<Row[]> => {
       let q = supabase
@@ -250,6 +251,7 @@ export default function ReportsPage() {
         .order("ts", { ascending: false })
         .order("created_at", { ascending: false })
 
+      if (await archiveSupported()) q = q.is("archived_at", null)
       if (kind !== "ALL") q = q.eq("kind", kind)
       if (effectiveDivisionIds.length) q = q.in("division_id", effectiveDivisionIds)
       if (categoryIds.length) q = q.in("category_id", categoryIds)
@@ -327,7 +329,8 @@ export default function ReportsPage() {
 
   // CSV export
   async function downloadCSV() {
-    const list = (rows ?? []).map((r) => ({
+    // Oldest first, so the running balance adds up downwards.
+    const list = [...(rows ?? [])].reverse().map((r) => ({
       ts: r.ts,
       kind: kindLabel(r.kind),
       division: firstName(r.division, ""),
@@ -846,9 +849,38 @@ export default function ReportsPage() {
     setPreviewUrl(url)
   }
   async function handleOpen() {
-    const doc = await buildDoc()
-    window.open(URL.createObjectURL(doc.output("blob")))
+    if (previewUrl) window.open(previewUrl)
   }
+  // Opens the phone's share sheet (WhatsApp etc.); downloads where that isn't available.
+  async function handleShare() {
+    const doc = await buildDoc()
+    const file = new File([doc.output("blob")], `statement_${from}_to_${to}.pdf`, { type: "application/pdf" })
+    if (!navigator.canShare?.({ files: [file] })) return void doc.save(file.name)
+    try {
+      await navigator.share({ files: [file], title: `Statement ${showDate(from)} to ${showDate(to)}` })
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") throw e
+    }
+  }
+  const [problem, setProblem] = useState<string | null>(null)
+  async function act(fn: () => Promise<void>) {
+    setProblem(null)
+    try { await fn() } catch (e) { setProblem(`Could not make the report: ${errText(e)}`) }
+  }
+  // A preview only matches the filters it was made with.
+  useEffect(() => { setPreviewUrl(null) }, [rows])
+
+  const periods = useMemo(() => {
+    const d = new Date()
+    const y = d.getFullYear(), m = d.getMonth()
+    const fy = m >= 3 ? y : y - 1 // financial year starts in April
+    return [
+      { label: "This month", from: toISODate(new Date(y, m, 1)), to: toISODate(d) },
+      { label: "Last month", from: toISODate(new Date(y, m - 1, 1)), to: toISODate(new Date(y, m, 0)) },
+      { label: `Year ${fy}-${String(fy + 1).slice(2)}`, from: `${fy}-04-01`, to: toISODate(d) },
+      { label: `Year ${fy - 1}-${String(fy).slice(2)}`, from: `${fy - 1}-04-01`, to: `${fy}-03-31` },
+    ]
+  }, [])
   async function handleDownload() {
     const doc = await buildDoc()
     doc.save(`statement_${from}_to_${to}.pdf`)
@@ -929,14 +961,40 @@ export default function ReportsPage() {
 
   return (
     <div className="container">
-      <h1 className="h1">Advanced Reports</h1>
-      <p className="small mb-4">
-        Filter by <strong>date</strong>, <strong>kind</strong>, <strong>division</strong>, <strong>area</strong>, <strong>person</strong>, <strong>group</strong>,{" "}
-        <strong>category</strong> — choose multiple values — then export a professional PDF or CSV.
-      </p>
+      <h1 className="h1 mb-4">Reports</h1>
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Report period">
+        {periods.map((p) => (
+          <button key={p.label} type="button" aria-pressed={from === p.from && to === p.to}
+            onClick={() => { setFrom(p.from); setTo(p.to) }}
+            className={`min-h-11 rounded-full border px-4 ${from === p.from && to === p.to ? "border-postal-ink bg-postal-ink text-white" : "bg-white"}`}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary min-h-12" disabled={!rows} onClick={() => act(handlePreview)}>View report</button>
+        <button type="button" className="btn btn-outline min-h-12 bg-white" disabled={!rows} onClick={() => act(handleShare)}>Share PDF</button>
+        <button type="button" className="btn btn-outline min-h-12 bg-white" disabled={!rows} onClick={() => act(handleDownload)}>Download PDF</button>
+        <button type="button" className="btn btn-outline min-h-12 bg-white" disabled={!rows} onClick={() => act(downloadCSV)}>Download for Excel</button>
+      </div>
+      {(error || problem) && <p role="alert" className="mb-4 text-red-700">{problem ?? `Could not load the report: ${errText(error)}`}</p>}
+      {previewUrl && (
+        <div className="card mb-4 p-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="h2">Report for {showDate(from)} to {showDate(to)}</h2>
+            <span className="flex gap-2">
+              <button type="button" className="btn btn-outline min-h-11" onClick={() => act(handleOpen)}>Full screen</button>
+              <button type="button" className="btn btn-outline min-h-11" onClick={() => setPreviewUrl(null)}>Close</button>
+            </span>
+          </div>
+          <iframe title="Report preview" src={previewUrl} className="h-[70vh] w-full border" />
+        </div>
+      )}
 
       <div className="card p-4 space-y-4">
-        <div className="grid sm:grid-cols-6 gap-3">
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 font-medium">Dates and filters</summary>
+        <div className="mt-2 grid sm:grid-cols-6 gap-3">
           <div>
             <label className="text-sm">From</label>
             <input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -979,13 +1037,14 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <MultiPicker label="Areas (multi)" options={areaOpts} selected={areaValues} onChange={setAreaValues} />
           <MultiPicker label="Divisions (multi)" options={divisionOpts} selected={divisionIds} onChange={setDivisionIds} />
           <MultiPicker label="Persons (multi)" options={personOpts} selected={personIds} onChange={setPersonIds} />
           <MultiPicker label="Groups (multi)" options={groupOpts} selected={groupIds} onChange={setGroupIds} />
           <MultiPicker label="Categories (multi)" options={categoryOpts} selected={categoryIds} onChange={setCategoryIds} />
         </div>
+        </details>
 
         <div className="grid sm:grid-cols-3 gap-3 pt-2">
           {[
@@ -1080,24 +1139,24 @@ export default function ReportsPage() {
                       // Column layout:
                       // 0..3 income, 4 sep1, 5..8 expense, 9 sep2 (if cumulative), 10 balance
                       if (!includeCumulative) {
-                        if (idx === 0) return <td key={idx} style={style}>{inc ? inc.ts : (alignTwoSidedRows ? dash : "")}</td>
+                        if (idx === 0) return <td key={idx} style={style}>{inc ? showDate(inc.ts) : (alignTwoSidedRows ? dash : "")}</td>
                         if (idx === 1) return <td key={idx} style={style}>{inc ? inc.division : (alignTwoSidedRows ? dash : "")}</td>
                         if (idx === 2) return <td key={idx} style={style}>{inc ? inc.category : (alignTwoSidedRows ? dash : "")}</td>
                         if (idx === 3) return <td key={idx} style={style}>{inc ? inr(inc.incoming) : (alignTwoSidedRows ? dash : "")}</td>
                         if (idx === 4) return <td key={idx} style={style} />
-                        if (idx === 5) return <td key={idx} style={style}>{exp ? exp.ts : (alignTwoSidedRows ? dash : "")}</td>
+                        if (idx === 5) return <td key={idx} style={style}>{exp ? showDate(exp.ts) : (alignTwoSidedRows ? dash : "")}</td>
                         if (idx === 6) return <td key={idx} style={style}>{exp ? exp.division : (alignTwoSidedRows ? dash : "")}</td>
                         if (idx === 7) return <td key={idx} style={style}>{exp ? exp.category : (alignTwoSidedRows ? dash : "")}</td>
                         if (idx === 8) return <td key={idx} style={style}>{exp ? inr(exp.expense) : (alignTwoSidedRows ? dash : "")}</td>
                         return <td key={idx} style={style} />
                       }
 
-                      if (idx === 0) return <td key={idx} style={style}>{inc ? inc.ts : (alignTwoSidedRows ? dash : "")}</td>
+                      if (idx === 0) return <td key={idx} style={style}>{inc ? showDate(inc.ts) : (alignTwoSidedRows ? dash : "")}</td>
                       if (idx === 1) return <td key={idx} style={style}>{inc ? inc.division : (alignTwoSidedRows ? dash : "")}</td>
                       if (idx === 2) return <td key={idx} style={style}>{inc ? inc.category : (alignTwoSidedRows ? dash : "")}</td>
                       if (idx === 3) return <td key={idx} style={style}>{inc ? inr(inc.incoming) : (alignTwoSidedRows ? dash : "")}</td>
                       if (idx === 4) return <td key={idx} style={style} />
-                      if (idx === 5) return <td key={idx} style={style}>{exp ? exp.ts : (alignTwoSidedRows ? dash : "")}</td>
+                      if (idx === 5) return <td key={idx} style={style}>{exp ? showDate(exp.ts) : (alignTwoSidedRows ? dash : "")}</td>
                       if (idx === 6) return <td key={idx} style={style}>{exp ? exp.division : (alignTwoSidedRows ? dash : "")}</td>
                       if (idx === 7) return <td key={idx} style={style}>{exp ? exp.category : (alignTwoSidedRows ? dash : "")}</td>
                       if (idx === 8) return <td key={idx} style={style}>{exp ? inr(exp.expense) : (alignTwoSidedRows ? dash : "")}</td>
@@ -1147,11 +1206,6 @@ export default function ReportsPage() {
 
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-3 pt-3">
-          <button className="btn btn-outline" onClick={downloadCSV}>Download CSV</button>
-          <button className="btn" onClick={handlePreview}>Preview PDF (in page)</button>
-          <button className="btn btn-outline" onClick={handleOpen}>Open PDF</button>
-          <button className="btn btn-primary" onClick={handleDownload}>Download PDF</button>
-
           <button
             className="btn btn-outline ml-auto"
             onClick={() => {
@@ -1162,12 +1216,6 @@ export default function ReportsPage() {
           </button>
         </div>
 
-        {previewUrl && (
-          <div className="mt-4">
-            <div className="text-sm mb-2">PDF Preview</div>
-            <iframe title="pdf-preview" src={previewUrl} className="w-full" style={{ minHeight: 640, border: "1px solid #e5e7eb" }} />
-          </div>
-        )}
       </div>
     </div>
   )

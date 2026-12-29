@@ -19,6 +19,10 @@ async function createCategory(values: { name: string; kind: "INCOMING"|"OUTGOING
   if (error) throw error
 }
 async function deleteCategory(id: string) {
+  // Deleting one that is in use would strip the label from its past entries.
+  const { count, error: countError } = await supabase.from("journal").select("id", { count: "exact", head: true }).eq("category_id", id)
+  if (countError) throw countError
+  if (count) throw new Error(`This category is used by ${count} ${count === 1 ? "entry" : "entries"}, so it can't be deleted.`)
   const { error } = await supabase.from("categories").delete().eq("id", id)
   if (error) throw error
 }
@@ -32,11 +36,11 @@ export default function CategoriesPage() {
 
   const addMut = useMutation({
     mutationFn: createCategory,
-    onSuccess: () => { setName(""); setIsStandard(false); qc.invalidateQueries({ queryKey: ["categories"] }) }
+    onSuccess: () => { setName(""); setIsStandard(false); { qc.invalidateQueries({ queryKey: ["categories"] }); qc.invalidateQueries({ queryKey: ["categories-full"] }) } }
   })
   const delMut = useMutation({
     mutationFn: deleteCategory,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["categories"] })
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["categories"] }); qc.invalidateQueries({ queryKey: ["categories-full"] }) }
   })
 
   return (
@@ -71,6 +75,7 @@ export default function CategoriesPage() {
       </form>
 
       <div className="mt-5 rounded-2xl border bg-white p-4 shadow-sm">
+        {delMut.isError && <p role="alert" className="mb-2 text-red-700">{(delMut.error as Error).message}</p>}
         {isLoading && <p>Loading…</p>}
         {error && <p className="text-red-600">{(error as any).message}</p>}
         {!isLoading && !error && (
@@ -81,7 +86,7 @@ export default function CategoriesPage() {
                   <div className="font-medium">{c.name}</div>
                   <div className="text-xs text-gray-600">{kindLabel(c.kind)} {c.is_standard ? "• standard" : ""}</div>
                 </div>
-                <button onClick={()=>delMut.mutate(c.id)} className="text-red-600 text-sm underline" disabled={delMut.isPending}>
+                <button onClick={()=>{ if (confirm(`Delete ${c.name.trim()}?`)) delMut.mutate(c.id) }} className="text-red-600 text-sm underline" disabled={delMut.isPending}>
                   Delete
                 </button>
               </li>

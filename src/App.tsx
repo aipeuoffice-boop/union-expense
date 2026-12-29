@@ -1,6 +1,6 @@
-import { Routes, Route, NavLink, Navigate } from "react-router-dom"
+import { Routes, Route, Link, NavLink, Navigate, useLocation } from "react-router-dom"
+import { useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "./auth"
-import { useState } from "react"
 
 import Login from "./pages/Login"
 import BulkUploadPage from "./pages/BulkUploadPage"
@@ -8,10 +8,26 @@ import Home from "./pages/Home"
 import DivisionsPage from "./pages/DivisionsPage"
 import CategoriesPage from "./pages/CategoriesPage"
 import JournalPage from "./pages/JournalPage"
-// ...existing code...
 import ReportsPage from "./pages/ReportsPage"
 import ExportPage from "./pages/ExportPage"
 import StatsPage from "./pages/StatsPage"
+import EntriesPage from "./pages/EntriesPage"
+import QuotaPage from "./pages/QuotaPage"
+
+const mainNav = [
+  { to: "/", label: "Home" },
+  { to: "/journal", label: "Add" },
+  { to: "/entries", label: "Entries" },
+  { to: "/reports", label: "Reports" },
+  { to: "/more", label: "More" },
+]
+const moreNav = [
+  { to: "/quota", label: "Circle Quota: who has paid" },
+  { to: "/stats", label: "Statistics" },
+  { to: "/divisions", label: "Divisions" },
+  { to: "/categories", label: "Categories" },
+  { to: "/bulk-upload", label: "Bulk upload" },
+]
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -28,49 +44,13 @@ function Protected({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   const { user, signOut } = useAuth()
-  const [open, setOpen] = useState(false)
-  const navItems = [
-    { to: "/", label: "Home", icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M3 12l9-8 9 8v7a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2v-7z" />
-      </svg>
-    )},
-    { to: "/journal", label: "Add Entry", icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-      </svg>
-    )},
-    { to: "/divisions", label: "Divisions", icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M3 7h18M3 12h18M3 17h18" />
-      </svg>
-    )},
-    { to: "/categories", label: "Categories", icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h8m-8 6h16" />
-      </svg>
-    )},
-    { to: "/reports", label: "Reports", icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M9 17v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6m4 0v-4a2 2 0 0 0-2-2h-1M5 21V7a2 2 0 0 1 2-2h1" />
-      </svg>
-    )},
-    { to: "/stats", label: "Statistics", icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M11 12h6M11 6h6M11 18h6M6 20V8" />
-      </svg>
-    )},
-    { to: "/export", label: "Export", icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l4-4m-4 4-4-4M21 21H3" />
-      </svg>
-    )},
-    { to: "/bulk-upload", label: "Bulk Upload", icon: (
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M12 3v16m0 0l4-4m-4 4-4-4M21 21H3" />
-      </svg>
-    )},
-  ]
+  const { pathname } = useLocation()
+  const queryClient = useQueryClient()
+
+  async function leave() {
+    await signOut()
+    queryClient.clear()
+  }
 
   return (
     <div className="min-h-screen bg-postal-sheet text-postal-ink">
@@ -80,7 +60,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             {/* Simple color mark (can replace with logo image later) */}
             <div
-              className="h-8 w-8 rounded-lg"
+              className="h-8 w-8 shrink-0 rounded-lg"
               style={{
                 background:
                   "conic-gradient(from 220deg at 50% 50%, #FFCC00 0% 60%, #C01622 60% 100%)",
@@ -99,7 +79,7 @@ export default function App() {
 
           <div className="text-sm">
             {user ? (
-              <button className="underline" onClick={signOut}>
+              <button className="min-h-11 whitespace-nowrap px-2 underline" onClick={leave}>
                 Sign out
               </button>
             ) : null}
@@ -107,77 +87,24 @@ export default function App() {
         </div>
       </div>
 
-      {/* Themed nav */}
       {user && (
-        <nav className="bg-postal-red text-white">
-          {/* Use column layout on small screens so menu can be centered; row layout on sm+ */}
-          <div className="container flex items-center justify-between py-2">
-            {/* Mobile toggle + brand*/}
-            <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
-              <button
-                className="sm:hidden p-2 rounded-md hover:bg-black/10"
-                aria-label="Toggle menu"
-                onClick={() => setOpen((v) => !v)}
-                aria-expanded={open}
-              >
-                {/* simple hamburger icon */}
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </button>
-              <div className="hidden sm:block text-sm font-semibold">Menu</div>
-            </div>
-
-            {/* Links: centered panel on mobile, horizontal on sm+ */}
-            <div className="w-full flex justify-center sm:justify-end">
-              <div className={`transition-all duration-200 w-full sm:w-auto ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 sm:opacity-100 sm:scale-100'} origin-top`}> 
-                {/* Mobile panel */}
-                <div className={`mx-auto sm:hidden ${open ? 'block' : 'hidden'} bg-white/5 backdrop-blur-sm rounded-xl shadow-md px-3 py-3 max-w-md`}> 
-                  <ul className="space-y-2">
-                    {navItems.map((it) => (
-                      <li key={it.to}>
-                        <NavLink
-                          to={it.to}
-                          end={it.to === '/'}
-                          className={({ isActive }: { isActive: boolean }) =>
-                            `flex items-center justify-center gap-3 px-4 py-3 rounded-lg hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/30 transition ${isActive ? 'bg-white/20 font-semibold' : 'text-white'}`
-                          }
-                          onClick={() => setOpen(false)}
-                        >
-                          <span className="text-white/90">{it.icon}</span>
-                          <span className="text-sm">{it.label}</span>
-                        </NavLink>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Desktop / sm+ horizontal */}
-                <ul className="hidden sm:flex sm:flex-wrap gap-4 text-sm items-center">
-                  {navItems.map((it) => (
-                    <li key={it.to}>
-                      <NavLink
-                        to={it.to}
-                        end={it.to === '/'}
-                        className={({ isActive }: { isActive: boolean }) =>
-                          `inline-flex items-center gap-2 px-3 py-2 rounded-md hover:bg-white/10 transition ${isActive ? 'bg-white/20 font-semibold' : 'text-white/90'}`
-                        }
-                        onClick={() => setOpen(false)}
-                      >
-                        <span className="inline-block opacity-90">{it.icon}</span>
-                        <span className="hidden sm:inline">{it.label}</span>
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 bg-postal-red text-white sm:static">
+          <ul className="container flex justify-between sm:justify-start sm:gap-2">
+            {mainNav.map((it) => (
+              <li key={it.to} className="flex-1 sm:flex-none">
+                <NavLink to={it.to} end={it.to === "/"}
+                  className={({ isActive }) => `flex min-h-14 items-center justify-center px-2 text-center sm:min-h-12 sm:px-4 ${isActive ? "bg-black/25 font-bold" : ""}`}>
+                  {it.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
         </nav>
       )}
 
       {/* Routes */}
-      <div className="container py-4">
+      <div className="container pb-24 pt-5 sm:pb-8">
+        {user && pathname === "/more" && <h1 className="h1 mb-4">More</h1>}
         <Routes>
           <Route path="/login" element={<Login />} />
 
@@ -203,6 +130,20 @@ export default function App() {
             element={
               <Protected>
                 <JournalPage />
+              </Protected>
+            }
+          />
+          <Route path="/entries" element={<Protected><EntriesPage /></Protected>} />
+          <Route path="/quota" element={<Protected><QuotaPage /></Protected>} />
+          <Route
+            path="/more"
+            element={
+              <Protected>
+                <ul className="grid gap-2">
+                  {moreNav.map((it) => (
+                    <li key={it.to}><Link to={it.to} className="block rounded-xl border bg-white p-4 text-lg font-medium">{it.label}</Link></li>
+                  ))}
+                </ul>
               </Protected>
             }
           />

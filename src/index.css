@@ -23,3 +23,6 @@ body { @apply bg-postal-sheet text-postal-ink antialiased; }
 .h1 { @apply text-2xl font-bold; }
 .h2 { @apply text-lg font-semibold; }
 .small { @apply text-sm text-gray-600; }
+
+.field-label { @apply mb-1 block font-medium; }
+button:focus-visible, a:focus-visible, summary:focus-visible, .input:focus-visible, .select:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
