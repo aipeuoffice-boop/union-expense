@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // src/old is the previous design, kept as it was until everyone has moved over.
+  globalIgnores(['dist', 'src/old']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

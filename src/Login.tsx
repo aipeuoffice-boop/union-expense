@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { useAuth } from "../auth"
+import { useAuth } from "./auth"
 
 type Method = "magic" | "password" | "pin"
 
@@ -11,10 +11,9 @@ function getErrMsg(e: unknown) {
 }
 
 export default function Login() {
-  const { signInWithMagicLink, signInWithPassword, signUpWithPassword, signInWithPin, signUpWithPin } = useAuth()
+  const { signInWithMagicLink, signInWithPassword, signInWithPin } = useAuth()
   const navigate = useNavigate()
   const [method, setMethod] = useState<Method>("magic")
-  const [mode, setMode] = useState<"signin" | "signup">("signin")
 
   const [email, setEmail] = useState("")
   const [secret, setSecret] = useState("") // password or pin
@@ -34,31 +33,19 @@ export default function Login() {
         if (error) setErr(getErrMsg(error))
         else setSent(true)
       } else if (method === "password") {
-        if (mode === "signin") {
-          const { error } = await signInWithPassword(email, secret)
-          if (error) setErr(getErrMsg(error))
-          else {
-            // Successful sign-in: redirect to home
-            navigate("/", { replace: true })
-          }
-        } else {
-          const { error } = await signUpWithPassword(email, secret)
-          if (error) setErr(getErrMsg(error))
-          else setSent(true)
+        const { error } = await signInWithPassword(email, secret)
+        if (error) setErr(getErrMsg(error))
+        else {
+          // Successful sign-in: redirect to home
+          navigate("/", { replace: true })
         }
       } else if (method === "pin") {
         // PIN is treated as a short password (see auth.tsx for security note)
-        if (mode === "signin") {
-          const { error } = await signInWithPin(email, secret)
-          if (error) setErr(getErrMsg(error))
-          else {
-            // Successful sign-in: redirect to home
-            navigate("/", { replace: true })
-          }
-        } else {
-          const { error } = await signUpWithPin(email, secret)
-          if (error) setErr(getErrMsg(error))
-          else setSent(true)
+        const { error } = await signInWithPin(email, secret)
+        if (error) setErr(getErrMsg(error))
+        else {
+          // Successful sign-in: redirect to home
+          navigate("/", { replace: true })
         }
       }
     } catch (e) {
@@ -90,40 +77,26 @@ export default function Login() {
           </label>
         </div>
 
-        {method !== "magic" && (
-          <div className="mt-2 text-sm">
-            <label className="inline-flex items-center mr-3">
-              <input type="radio" name="mode" checked={mode==="signin"} onChange={()=>setMode("signin")} className="mr-2" />
-              Sign in
-            </label>
-            <label className="inline-flex items-center">
-              <input type="radio" name="mode" checked={mode==="signup"} onChange={()=>setMode("signup")} className="mr-2" />
-              Sign up
-            </label>
-          </div>
-        )}
-
         <form onSubmit={onSubmit} className="mt-4 space-y-3">
-          <input type="email" className="w-full rounded-lg border px-3 py-2"
+          <input type="email" aria-label="Email" placeholder="Email" autoComplete="email" className="w-full rounded-lg border px-3 py-2"
             value={email} onChange={(e)=>setEmail(e.target.value)} required />
 
           {method === "magic" ? null : (
             <input
-              type={method === "pin" ? "password" : "password"}
+              type="password" aria-label={method === "pin" ? "PIN" : "Password"} autoComplete="current-password"
               className="w-full rounded-lg border px-3 py-2"
               placeholder={method === "pin" ? "4-6 digit PIN" : "Password"}
               value={secret} onChange={(e)=>setSecret(e.target.value)} required />
           )}
 
           <button disabled={busy} className="w-full rounded-lg bg-black text-white py-2 disabled:opacity-60">
-            {busy ? "Working..." : (method === "magic" ? "Send magic link" : mode === "signin" ? "Sign in" : "Sign up")}
+            {busy ? "Working..." : (method === "magic" ? "Send magic link" : "Sign in")}
           </button>
         </form>
 
-        {sent && <p className="text-green-700 text-sm mt-3">Action completed — check messages or you're signed in.</p>}
+        {sent && <p className="text-green-700 text-sm mt-3">Check your email and open the sign-in link.</p>}
         {err && <p className="text-red-600 text-sm mt-3">{err}</p>}
 
-        <p className="text-xs text-gray-500 mt-4">Note: PINs are treated as short passwords (convenience). For production, prefer strong passwords or implement secure PIN storage / MFA.</p>
       </div>
     </div>
   )

@@ -14,6 +14,10 @@ async function createDivision(values: { name: string; area?: string }) {
   if (error) throw error
 }
 async function deleteDivision(id: string) {
+  // Deleting one that is in use would strip the label from its past entries.
+  const { count, error: countError } = await supabase.from("journal").select("id", { count: "exact", head: true }).eq("division_id", id)
+  if (countError) throw countError
+  if (count) throw new Error(`This division is used by ${count} ${count === 1 ? "entry" : "entries"}, so it can't be deleted.`)
   const { error } = await supabase.from("divisions").delete().eq("id", id)
   if (error) throw error
 }
@@ -26,11 +30,11 @@ export default function DivisionsPage() {
 
   const addMut = useMutation({
     mutationFn: createDivision,
-    onSuccess: () => { setName(""); setArea(""); qc.invalidateQueries({ queryKey: ["divisions"] }) }
+    onSuccess: () => { setName(""); setArea(""); { qc.invalidateQueries({ queryKey: ["divisions"] }); qc.invalidateQueries({ queryKey: ["divisions-full"] }) } }
   })
   const delMut = useMutation({
     mutationFn: deleteDivision,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["divisions"] })
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["divisions"] }); qc.invalidateQueries({ queryKey: ["divisions-full"] }) }
   })
 
   return (
@@ -52,12 +56,13 @@ export default function DivisionsPage() {
         <button disabled={addMut.isPending} className="mt-3 rounded-lg bg-black text-white px-4 py-2 disabled:opacity-60">
           {addMut.isPending ? "Adding…" : "Add Division"}
         </button>
-        {addMut.isError && <p className="text-red-600 text-sm mt-2">{(addMut.error as any).message}</p>}
+        {addMut.isError && <p className="text-red-600 text-sm mt-2">{(addMut.error as Error).message}</p>}
       </form>
 
       <div className="mt-5 rounded-2xl border bg-white p-4 shadow-sm">
+        {delMut.isError && <p role="alert" className="mb-2 text-red-700">{(delMut.error as Error).message}</p>}
         {isLoading && <p>Loading…</p>}
-        {error && <p className="text-red-600">{(error as any).message}</p>}
+        {error && <p className="text-red-600">{(error as Error).message}</p>}
         {!isLoading && !error && (
           <ul className="divide-y">
             {data?.map(d => (
@@ -66,7 +71,7 @@ export default function DivisionsPage() {
                   <div className="font-medium">{d.name}</div>
                   <div className="text-sm text-gray-600">{d.area || "—"}</div>
                 </div>
-                <button onClick={()=>delMut.mutate(d.id)} className="text-red-600 text-sm underline" disabled={delMut.isPending}>
+                <button onClick={()=>{ if (confirm(`Delete ${d.name.trim()}?`)) delMut.mutate(d.id) }} className="text-red-600 text-sm underline" disabled={delMut.isPending}>
                   Delete
                 </button>
               </li>

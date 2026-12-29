@@ -4,7 +4,7 @@ import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { supabase } from "../lib/supabase"
-import { inr, kindLabel } from "../lib/format"
+import { inr, kindLabel, todayISO } from "../lib/format"
 
 /** ------------ Types ------------ **/
 type Division = { id: string; name: string }
@@ -87,6 +87,7 @@ async function fetchRecent(): Promise<Journal[]> {
     .select(
       "id,ts,kind,amount,notes,division_id,category_id,person_id,group_id,created_at"
     )
+    .is("archived_at", null)
     .order("ts", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(20)
@@ -94,7 +95,7 @@ async function fetchRecent(): Promise<Journal[]> {
   return data ?? []
 }
 async function fetchTodaySummary(): Promise<DailySummary | null> {
-  const d = new Date().toISOString().slice(0, 10)
+  const d = todayISO()
   const { data, error } = await supabase
     .from("v_daily_summary")
     .select("ts,incoming,outgoing,net")
@@ -137,7 +138,7 @@ export default function JournalPage() {
     // Casting to any avoids resolver TS conflicts across RHF versions
     resolver: zodResolver(FormSchema) as any,
     defaultValues: {
-      ts: new Date().toISOString().slice(0, 10),
+      ts: todayISO(),
       kind: "INCOMING",
       whoType: "none",
       amount: 0,
@@ -191,7 +192,7 @@ export default function JournalPage() {
     onSuccess: () => {
       setSavedTick(Date.now())
       form.reset({
-        ts: new Date().toISOString().slice(0, 10),
+        ts: todayISO(),
         kind,
         whoType: "none",
         division_id: null,
@@ -233,7 +234,7 @@ export default function JournalPage() {
       qc.invalidateQueries({ queryKey: ["today_summary"] })
       setSavedTick(Date.now())
       form.reset({
-        ts: new Date().toISOString().slice(0, 10),
+        ts: todayISO(),
         kind,
         whoType: "none",
         division_id: null,
@@ -288,7 +289,7 @@ export default function JournalPage() {
     if (!last) return
     setKind(last.kind as "INCOMING" | "OUTGOING")
     form.reset({
-      ts: new Date().toISOString().slice(0, 10),
+      ts: todayISO(),
       kind: last.kind as "INCOMING" | "OUTGOING",
       division_id: last.division_id,
       whoType: last.person_id ? "person" : last.group_id ? "group" : "none",
@@ -451,7 +452,7 @@ export default function JournalPage() {
               onClick={() => {
                 setEditingId(null)
                 form.reset({
-                  ts: new Date().toISOString().slice(0, 10),
+                  ts: todayISO(),
                   kind,
                   whoType: "none",
                   division_id: null,

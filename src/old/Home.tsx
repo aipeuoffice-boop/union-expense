@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { supabase } from "../lib/supabase"
-import { inr } from "../lib/format"
+import { inr, toISODate } from "../lib/format"
 import { Link } from "react-router-dom"
 
 async function fetchBalance(): Promise<number> {
@@ -12,6 +12,7 @@ async function fetchBalance(): Promise<number> {
   const { data: rows, error: e2 } = await supabase
     .from("journal")
     .select("kind, amount")
+    .is("archived_at", null)
     .limit(20000) // enough for single-user
   if (e2) throw e2
   let incoming = 0, outgoing = 0
@@ -38,9 +39,10 @@ async function fetchExpensesThisMonth(): Promise<{ sum: number; count: number }>
   const { data, error } = await supabase
     .from("journal")
     .select("amount, kind")
-    .gte("date", start.toISOString())
-    .lt("date", end.toISOString())
+    .gte("ts", toISODate(start))
+    .lt("ts", toISODate(end))
     .eq("kind", "OUTGOING")
+    .is("archived_at", null)
     .limit(20000)
 
   if (error) throw error

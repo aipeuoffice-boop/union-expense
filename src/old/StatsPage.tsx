@@ -39,6 +39,7 @@ async function fetchRows(from: string, to: string, divisionId?: string, kind?: s
 	let q = supabase
 		.from("journal")
 		.select("ts, kind, amount, notes, division:divisions(name), category:categories(name)")
+		.is("archived_at", null)
 		.gte("ts", from)
 		.lte("ts", to)
 		.order("ts", { ascending: false })

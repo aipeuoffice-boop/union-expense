@@ -1,17 +1,17 @@
 import { Routes, Route, NavLink, Navigate } from "react-router-dom"
-import { useAuth } from "./auth"
+import { useAuth } from "../auth"
 import { useState } from "react"
+import { switchDesign } from "../design"
 
-import Login from "./pages/Login"
-import BulkUploadPage from "./pages/BulkUploadPage"
-import Home from "./pages/Home"
-import DivisionsPage from "./pages/DivisionsPage"
-import CategoriesPage from "./pages/CategoriesPage"
-import JournalPage from "./pages/JournalPage"
-// ...existing code...
-import ReportsPage from "./pages/ReportsPage"
-import ExportPage from "./pages/ExportPage"
-import StatsPage from "./pages/StatsPage"
+import Login from "../Login"
+import BulkUploadPage from "./BulkUploadPage"
+import Home from "./Home"
+import DivisionsPage from "./DivisionsPage"
+import CategoriesPage from "./CategoriesPage"
+import JournalPage from "./JournalPage"
+import ReportsPage from "./ReportsPage"
+import ExportPage from "./ExportPage"
+import StatsPage from "./StatsPage"
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -99,9 +99,14 @@ export default function App() {
 
           <div className="text-sm">
             {user ? (
-              <button className="underline" onClick={signOut}>
-                Sign out
-              </button>
+              <span className="flex items-center gap-4">
+                <button className="rounded-full bg-postal-red px-4 py-2 font-semibold text-white" onClick={() => switchDesign("new")}>
+                  New design
+                </button>
+                <button className="underline" onClick={signOut}>
+                  Sign out
+                </button>
+              </span>
             ) : null}
           </div>
         </div>

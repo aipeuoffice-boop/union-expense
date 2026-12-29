@@ -245,6 +245,7 @@ export default function ReportsPage() {
         .select(
           "ts, kind, amount, notes, division:divisions(name,area), category:categories(name), person:persons(full_name), group:groups(name)"
         )
+        .is("archived_at", null)
         .gte("ts", from)
         .lte("ts", to)
         .order("ts", { ascending: false })
@@ -327,7 +328,7 @@ export default function ReportsPage() {
 
   // CSV export
   async function downloadCSV() {
-    const list = (rows ?? []).map((r) => ({
+    const list = [...(rows ?? [])].reverse().map((r) => ({
       ts: r.ts,
       kind: kindLabel(r.kind),
       division: firstName(r.division, ""),
